@@ -1,4 +1,4 @@
-# Name - Math-Sound-Graph
+Math-Sound-Graph
 
 Math-Sound-Graph is a browser-based tool that turns mathematical functions into both visual graphs and sound. Enter an expression, adjust the graph and audio settings, then play it or export the result. It also repairs several common formatting mistakes in pasted formulas.
 
@@ -56,13 +56,14 @@ The hardest part is parsing formulas that may contain inconsistent spacing, impl
 
 # Demo
 
-for watching the demo, go to -https://tanzil-alam.github.io/Math-Sound-Graph/ 
+for watching the demo, go to - https://tanzil-alam.github.io/Math-Sound-Graph/ 
 
 
 Repository: [Tanzil-Alam/Math-Sound-Graph](https://github.com/Tanzil-Alam/Math-Sound-Graph)
 
 # Image
 
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/40aad0c7-1f21-4404-bf09-32f54b7593b2" />
 
 
 # Thank you
