@@ -42,6 +42,8 @@ canvas {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   margin: 4px 0 20px;
+  max-height: 220px;
+  overflow-y: auto;
 }
 
 .panel > label {

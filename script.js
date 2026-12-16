@@ -22,7 +22,14 @@ function tokenize(s){
 }
 
 function compile(source){
-
+  source=source
+    .replace(/\bmod\(([^()\n]*?)\.\s*(?=[+-]?(?:\d|\.\d))/gi,"mod($1, ")
+    .replace(/([A-Za-z_π\d)])\.\s*(?=[A-Za-z_π(])/g,"$1*")
+    .replace(/\bpiecewise\b(?!\s*\()/g,"piecewise(")
+    .replace(/((?:<=|>=|<|>)\s*[+-]?\s*(?:\d+(?:\.\d*)?|\.\d+|[A-Za-z_]\w*(?:\([^()]*\))?))(?=\s+(?:piecewise\b|[A-Za-z_(]|\d))/g,"$1, ")
+    .replace(/([)\d])\s+(?=[A-Za-z_]\w*(?:\([^()\n]*\))?\s*=(?!=))/g,"$1\n")
+    .replace(/(\d{8,})\s+(?=[A-Za-z]\w*\s*[<>])/g,"$1, ")
+    .replace(/(\d)\s+(?=\d{8,})/g,"$1, ");
   const lines=[];
   for(const raw of source.split(/\n|;/)){
     const l=raw.trim(); if(!l) continue;
@@ -37,7 +44,11 @@ function compile(source){
     else { if(main!==null) throw Error("Only one line can be y = …"); main=m?m[3]:l; }
   }
   if(main===null) throw Error("Add a line that starts with y =");
-
+  const known=new Set(["x","piecewise",...Object.keys(defs),...Object.keys(BUILTIN),...Object.keys(CONST)]);
+  for(const d of Object.values(defs)) (d.params||[]).forEach(p=>known.add(p));
+  const text=[main,...Object.values(defs).map(d=>d.text)].join(" ");
+  const missing=[...new Set(text.match(/\b[A-Za-z_]\w*/g))].filter(n=>!known.has(n));
+  if(missing.length) throw Error("Please define: "+missing.join(", "));
   let depth=0;
   function parse(text, params){
     const t=tokenize(text); let i=0, bars=0;
@@ -125,7 +136,9 @@ function compile(source){
     d.busy=true; d.fn=parse(d.text,d.params); d.busy=false; depth--;
   }
   const f=parse(main,null);
-  return x=>f({x});
+  const evaluate=x=>f({x});
+  evaluate.source=source;
+  return evaluate;
 }
 
 const SR=44100;
@@ -212,7 +225,7 @@ function update(){
   try{
     fn=compile($("input").value); cfg=settings(); sample();
     $("error").textContent="";
-    $("pretty").textContent=$("input").value.replace(/\*/g," · ").replace(/-/g,"−").replace(/\bpi\b/g,"π");
+    $("pretty").textContent=fn.source.replace(/\*/g," · ").replace(/-/g,"−").replace(/\bpi\b/g,"π");
     draw(); return true;
   }catch(err){ $("error").textContent=err.message; return false; }
 }
