@@ -198,3 +198,22 @@ function update(){
 
 $("input").value = "y = 2 sin(3x)";
 update();
+function synth(f,c,wave){
+  const N=Math.round(c.dur*SR), out=new Float32Array(N);
+  let phase=0, gain=0, freq=c.flo;
+  const blep=(p,dt)=>p<dt ? (p/=dt, p+p-p*p-1) : p>1-dt ? (p=(p-1)/dt, p*p+p+p+1) : 0;
+  for(let i=0;i<N;i++){
+    const y=f(c.xmin+(c.xmax-c.xmin)*i/N);
+    const on=y>=c.ymin && y<=c.ymax;
+    if(on) freq=c.flo*Math.pow(c.fhi/c.flo,(y-c.ymin)/(c.ymax-c.ymin));
+    gain+=((on&&i<N-300?1:0)-gain)*0.02;
+    const dt=freq/SR; phase=(phase+dt)%1;
+    let v;
+    if(wave==="sine") v=Math.sin(2*Math.PI*phase);
+    else if(wave==="triangle") v=1-4*Math.abs(phase-.5);
+    else if(wave==="square") v=(phase<.5?1:-1)+blep(phase,dt)-blep((phase+.5)%1,dt);
+    else v=2*phase-1-blep(phase,dt);
+    out[i]=v*gain*0.5;
+  }
+  return out;
+}
