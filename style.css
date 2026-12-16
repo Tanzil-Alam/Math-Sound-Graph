@@ -1,0 +1,115 @@
+:root {
+  --bg: #ececec;
+  --fg: #111;
+  --muted: #8a8a8a;
+  --field: #fff;
+}
+
+body.dark {
+  --bg: #0e0e0e;
+  --fg: #eee;
+  --muted: #777;
+  --field: #1a1a1a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: "Times New Roman", Times, serif;
+}
+
+main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 12px 16px 40px;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 0.82;
+}
+
+#pretty {
+  text-align: center;
+  font-size: 17px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 4px 0 20px;
+}
+
+.panel > label {
+  display: block;
+  margin-bottom: 6px;
+}
+
+textarea {
+  width: 100%;
+  padding: 10px;
+  font: 14px/1.5 ui-monospace, Consolas, monospace;
+  background: var(--field);
+  color: var(--fg);
+  border: 1.5px solid var(--fg);
+  resize: vertical;
+}
+
+button,
+select,
+input {
+  font: 15px "Times New Roman", Times, serif;
+  background: var(--field);
+  color: var(--fg);
+  border: 1.5px solid var(--fg);
+  padding: 7px 12px;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:hover,
+button.primary {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+#error {
+  min-height: 1.2em;
+  margin: 6px 0;
+  font-weight: bold;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.grid input {
+  width: 100%;
+}
