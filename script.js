@@ -127,3 +127,74 @@ function compile(source){
   const f=parse(main,null);
   return x=>f({x});
 }
+const SR=44100;
+const $=id=>document.getElementById(id);
+function settings(){
+  const n={}; for(const k of ["xmin","xmax","ymin","ymax","dur","flo","fhi"]) n[k]=parseFloat($(k).value);
+  if(Object.values(n).some(v=>!Number.isFinite(v)) || n.xmax<=n.xmin || n.ymax<=n.ymin || n.flo<=0 || n.fhi<=n.flo || n.dur<=0)
+    throw Error("Check the settings: each max must be above its min");
+  n.dur=Math.min(n.dur,60); return n;
+}
+const canvas=$("graph"), g=canvas.getContext("2d");
+const W=1440, H=Math.round(W*.82); canvas.width=W; canvas.height=H;
+const L=110, R=W-110, T=30, B=H-30;
+let fn=null, cfg=null, pts=[], progress=1, recording=false, captionLines=[];
+const px=x=>L+(x-cfg.xmin)/(cfg.xmax-cfg.xmin)*(R-L);
+const py=y=>B-(y-cfg.ymin)/(cfg.ymax-cfg.ymin)*(B-T);
+
+function sample(){
+  const N=6000; pts=[];
+  for(let i=0;i<=N;i++){ const x=cfg.xmin+(cfg.xmax-cfg.xmin)*i/N; pts.push([x,fn(x)]); }
+}
+function draw(){
+  const css=getComputedStyle(document.body), fg=css.getPropertyValue("--fg").trim(),
+        bg=css.getPropertyValue("--bg").trim(), muted=css.getPropertyValue("--muted").trim();
+  g.fillStyle=bg; g.fillRect(0,0,W,H);
+  if(!cfg) return;
+  const ax=Math.min(R,Math.max(L,px(0))), ay=Math.min(B,Math.max(T,py(0)));
+  g.strokeStyle=g.fillStyle=fg; g.lineWidth=2;
+  g.beginPath(); g.moveTo(L-30,ay); g.lineTo(R+40,ay); g.moveTo(ax,B+10); g.lineTo(ax,T-5); g.stroke();
+  g.beginPath(); g.moveTo(R+55,ay); g.lineTo(R+37,ay-7); g.lineTo(R+37,ay+7);
+  g.moveTo(ax,T-22); g.lineTo(ax-7,T-4); g.lineTo(ax+7,T-4); g.fill();
+  g.font="italic 36px Times New Roman, serif"; g.fillText("x",R+65,ay+11); g.fillText("y",ax-30,T+10);
+
+
+  const end=Math.floor(progress*(pts.length-1));
+  g.save(); g.beginPath(); g.rect(L-4,T,R-L+8,B-T); g.clip();
+  g.lineWidth=5; g.lineJoin=g.lineCap="round"; g.beginPath();
+  let prev=null;
+  for(let i=0;i<=end;i++){
+    const y=pts[i][1];
+    if(!Number.isFinite(y)){ prev=null; continue; }
+    const X=px(pts[i][0]), Y=py(Math.max(cfg.ymin-1e4,Math.min(cfg.ymax+1e4,y)));
+
+    const jump=prev!==null && ((prev>cfg.ymax&&y<cfg.ymin)||(prev<cfg.ymin&&y>cfg.ymax));
+    prev===null||jump ? g.moveTo(X,Y) : g.lineTo(X,Y);
+    prev=y;
+  }
+  g.stroke(); g.restore();
+
+  const [x,y]=pts[end];
+  if(progress<1 && y>=cfg.ymin && y<=cfg.ymax){
+    g.globalAlpha=.15; g.beginPath(); g.arc(px(x),py(y),32,0,7); g.fill();
+    g.globalAlpha=1; g.beginPath(); g.arc(px(x),py(y),12,0,7); g.fill();
+  }
+  g.fillStyle=muted; g.font="bold 30px Arial"; g.textAlign="right"; g.fillText("Sound Graph",R,ay-18); g.textAlign="left";
+  if(recording){
+    g.fillStyle=fg; g.font="24px Times New Roman, serif"; g.textAlign="center";
+    captionLines.slice(0,5).forEach((l,i)=>g.fillText(l,W/2,H-30-(Math.min(captionLines.length,5)-1-i)*28,W-60));
+    g.textAlign="left";
+  }
+}
+
+function update(){
+  try{
+    fn=compile($("input").value); cfg=settings(); sample();
+    $("error").textContent="";
+    $("pretty").textContent=$("input").value.replace(/\*/g," · ").replace(/-/g,"−").replace(/\bpi\b/g,"π");
+    draw(); return true;
+  }catch(err){ $("error").textContent=err.message; return false; }
+}
+
+$("input").value = "y = 2 sin(3x)";
+update();
