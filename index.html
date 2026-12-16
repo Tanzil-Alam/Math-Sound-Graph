@@ -9,6 +9,34 @@
 <body>
 <main>
   <canvas id="graph" aria-label="Graph of your function"></canvas>
+    <div id="pretty"></div>
+  <section class="panel">
+    <label for="input">Enter a function</label>
+    <textarea id="input" rows="5" spellcheck="false"></textarea>
+    <p id="error" role="alert"></p>
+    <div class="row">
+      <button id="play" class="primary">Play</button>
+      <button id="stop">Stop</button>
+      <select id="examples" aria-label="Examples"><option value="">Examples</option></select>
+      <button id="invert">Dark mode</button>
+      <button id="wav">Save sound</button>
+      <button id="video">Record video</button>
+    </div>
+    <details>
+      <summary>Settings</summary>
+      <div class="grid">
+        <label>x min<input id="xmin" type="number" value="-8" step="any"></label>
+        <label>x max<input id="xmax" type="number" value="8" step="any"></label>
+        <label>y min<input id="ymin" type="number" value="-4" step="any"></label>
+        <label>y max<input id="ymax" type="number" value="4" step="any"></label>
+        <label>Seconds<input id="dur" type="number" value="7.35" min="0.5" max="60" step="any"></label>
+        <label>Lowest Hz<input id="flo" type="number" value="102" min="20"></label>
+        <label>Highest Hz<input id="fhi" type="number" value="1425" max="8000"></label>
+        <label>Wave<select id="wave"><option>sawtooth</option><option>square</option><option>triangle</option><option>sine</option></select></label>
+        <label>Volume<input id="vol" type="range" min="0" max="1" step="0.01" value="0.5"></label>
+      </div>
+    </details>
+  </section>
 </main>
 <script src="script.js"></script>
 </body>
