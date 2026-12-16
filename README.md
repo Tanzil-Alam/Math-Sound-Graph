@@ -1,4 +1,4 @@
-Math-Sound-Graph
+# Math-Sound-Graph
 
 Math-Sound-Graph is a browser-based tool that turns mathematical functions into both visual graphs and sound. Enter an expression, adjust the graph and audio settings, then play it or export the result. It also repairs several common formatting mistakes in pasted formulas.
 
