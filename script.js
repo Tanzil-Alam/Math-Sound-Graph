@@ -127,6 +127,7 @@ function compile(source){
   const f=parse(main,null);
   return x=>f({x});
 }
+
 const SR=44100;
 const $=id=>document.getElementById(id);
 function settings(){
@@ -135,6 +136,26 @@ function settings(){
     throw Error("Check the settings: each max must be above its min");
   n.dur=Math.min(n.dur,60); return n;
 }
+function synth(f,c,wave){
+  const N=Math.round(c.dur*SR), out=new Float32Array(N);
+  let phase=0, gain=0, freq=c.flo;
+  const blep=(p,dt)=>p<dt ? (p/=dt, p+p-p*p-1) : p>1-dt ? (p=(p-1)/dt, p*p+p+p+1) : 0;
+  for(let i=0;i<N;i++){
+    const y=f(c.xmin+(c.xmax-c.xmin)*i/N);
+    const on=y>=c.ymin && y<=c.ymax;
+    if(on) freq=c.flo*Math.pow(c.fhi/c.flo,(y-c.ymin)/(c.ymax-c.ymin));
+    gain+=((on&&i<N-300?1:0)-gain)*0.02;
+    const dt=freq/SR; phase=(phase+dt)%1;
+    let v;
+    if(wave==="sine") v=Math.sin(2*Math.PI*phase);
+    else if(wave==="triangle") v=1-4*Math.abs(phase-.5);
+    else if(wave==="square") v=(phase<.5?1:-1)+blep(phase,dt)-blep((phase+.5)%1,dt);
+    else v=2*phase-1-blep(phase,dt);
+    out[i]=v*gain*0.5;
+  }
+  return out;
+}
+
 const canvas=$("graph"), g=canvas.getContext("2d");
 const W=1440, H=Math.round(W*.82); canvas.width=W; canvas.height=H;
 const L=110, R=W-110, T=30, B=H-30;
@@ -196,24 +217,79 @@ function update(){
   }catch(err){ $("error").textContent=err.message; return false; }
 }
 
-$("input").value = "y = 2 sin(3x)";
-update();
-function synth(f,c,wave){
-  const N=Math.round(c.dur*SR), out=new Float32Array(N);
-  let phase=0, gain=0, freq=c.flo;
-  const blep=(p,dt)=>p<dt ? (p/=dt, p+p-p*p-1) : p>1-dt ? (p=(p-1)/dt, p*p+p+p+1) : 0;
-  for(let i=0;i<N;i++){
-    const y=f(c.xmin+(c.xmax-c.xmin)*i/N);
-    const on=y>=c.ymin && y<=c.ymax;
-    if(on) freq=c.flo*Math.pow(c.fhi/c.flo,(y-c.ymin)/(c.ymax-c.ymin));
-    gain+=((on&&i<N-300?1:0)-gain)*0.02;
-    const dt=freq/SR; phase=(phase+dt)%1;
-    let v;
-    if(wave==="sine") v=Math.sin(2*Math.PI*phase);
-    else if(wave==="triangle") v=1-4*Math.abs(phase-.5);
-    else if(wave==="square") v=(phase<.5?1:-1)+blep(phase,dt)-blep((phase+.5)%1,dt);
-    else v=2*phase-1-blep(phase,dt);
-    out[i]=v*gain*0.5;
-  }
-  return out;
+let ctx=null, source=null, raf=0, recorder=null;
+function stop(){
+  cancelAnimationFrame(raf);
+  if(source){ source.onended=null; try{source.stop()}catch{} source=null; }
+  if(recorder && recorder.state!=="inactive") recorder.stop();
+  recorder=null; recording=false; progress=1; if(cfg) draw();
 }
+function play(record){
+  stop(); if(!update()) return;
+  ctx=ctx||new (window.AudioContext||window.webkitAudioContext)(); ctx.resume();
+  const data=synth(fn,cfg,$("wave").value);
+  const buf=ctx.createBuffer(1,data.length,SR); buf.copyToChannel(data,0);
+  source=ctx.createBufferSource(); source.buffer=buf;
+  const vol=ctx.createGain(); vol.gain.value=+$("vol").value;
+  source.connect(vol).connect(ctx.destination);
+  if(record){
+    if(!window.MediaRecorder || !canvas.captureStream){ $("error").textContent="This browser can't record video"; return; }
+    const dest=ctx.createMediaStreamDestination(); vol.connect(dest);
+    const stream=new MediaStream([...canvas.captureStream(30).getTracks(),...dest.stream.getTracks()]);
+    const chunks=[]; recording=true;
+    captionLines=$("pretty").textContent.match(/.{1,110}/g)||[];
+    recorder=new MediaRecorder(stream);
+    recorder.ondataavailable=e=>chunks.push(e.data);
+    const rec=recorder;
+    recorder.onstop=()=>{ const type=rec.mimeType||"video/webm";
+      save(new Blob(chunks,{type}), "sound-graph."+(type.includes("mp4")?"mp4":"webm")); };
+    recorder.start();
+  }
+  const start=ctx.currentTime+.05; progress=0; source.start(start);
+  source.onended=stop;
+  (function frame(){
+    progress=Math.min(1,Math.max(0,(ctx.currentTime-start)/cfg.dur));
+    draw(); raf=requestAnimationFrame(frame);
+  })();
+}
+function save(blob,name){
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+function saveWav(){
+  if(!update()) return;
+  const d=synth(fn,cfg,$("wave").value), v=new DataView(new ArrayBuffer(44+d.length*2));
+  const str=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  str(0,"RIFF"); v.setUint32(4,36+d.length*2,true); str(8,"WAVEfmt "); v.setUint32(16,16,true);
+  v.setUint16(20,1,true); v.setUint16(22,1,true); v.setUint32(24,SR,true); v.setUint32(28,SR*2,true);
+  v.setUint16(32,2,true); v.setUint16(34,16,true); str(36,"data"); v.setUint32(40,d.length*2,true);
+  d.forEach((s,i)=>v.setInt16(44+i*2,s*32767,true));
+  save(new Blob([v],{type:"audio/wav"}),"sound-graph.wav");
+}
+
+const EXAMPLES={
+  "Tangent waves":["y = tan(x*abs(x)/4 - 4*sin(x/2))/2",-8,8,-4,4],
+  "Plucked melody":["y = (M(j) - 3 + 2.5*exp(-18*v))/7.79\nv = mod(2x, 1)\nj = mod(floor(2x) + 16, 8)\nM(i) = mod(floor(1721242628282421/10^(14 - 2i)), 100)",-8,8,-1.25,4.6],
+  "Kick and beeps":["y = piecewise(mod(floor(2x), 2) = 0, (-13 + 21*exp(-8v))/7.79, v < 0.6, (20 + 4*mod(floor(x), 3))/7.79, 0/0)\nv = mod(2x, 1)",-8,8,-2,4.6],
+  "Siren":["y = 2 sin(3x)",-8,8,-4,4],
+  "Staircase":["y = floor(x)/3",-8,8,-3.5,3.5]
+};
+for(const k in EXAMPLES) $("examples").add(new Option(k,k));
+function load(k){
+  const [src,...r]=EXAMPLES[k]; $("input").value=src;
+  ["xmin","xmax","ymin","ymax"].forEach((id,i)=>$(id).value=r[i]);
+  stop(); update();
+}
+$("examples").onchange=e=>{ if(e.target.value) load(e.target.value); };
+$("play").onclick=()=>play(false);
+$("video").onclick=()=>play(true);
+$("stop").onclick=stop;
+$("wav").onclick=saveWav;
+$("invert").onclick=()=>{ document.body.classList.toggle("dark"); draw(); };
+let timer;
+document.querySelectorAll("#input,.grid input").forEach(el=>el.addEventListener("input",()=>{
+  if(el.id==="vol") return;
+  clearTimeout(timer); timer=setTimeout(()=>{ stop(); update(); },300);
+}));
+$("input").addEventListener("keydown",e=>{ if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){ e.preventDefault(); play(false); } });
+load(Object.keys(EXAMPLES)[0]);
